@@ -454,7 +454,7 @@ let pageOrderButtons (needs: OrderBarNeeds) : IView =
                     WrapPanel.children [
                         suggestButton
                             (match needs.Ordering, needs.Download with
-                             | true, Some fraction -> $"Downloading the layout model… {fraction:P0}"
+                             | true, Some fraction -> $"Downloading the layout model… {BusyStatus.percent fraction}"
                              | true, None -> $"Finding page {pageName}'s layout…"
                              | false, _ -> $"Order Page {pageName} by Layout")
                             [ Button.margin (0.0, 0.0, 6.0, 8.0)
