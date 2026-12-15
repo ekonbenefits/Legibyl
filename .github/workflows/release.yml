@@ -309,6 +309,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }} # to look up packages' submodules past GitHub's anonymous limit
           RELEASED: ${{ steps.released.outputs.released }}
         run: |
+          set -o pipefail # a failed gather fails the step, not just tee
           if [ "$RELEASED" = true ]; then own=--own; else own=; fi
           dotnet fsi tools/source-bundle.fsx $own | tee bundle.log
           # The same dependencies the builds name.
@@ -324,7 +325,7 @@ jobs:
           name: source
           path: artifacts/source/release/legibyl-*-source.tar
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7 # as long as the builds': the release job can wait on signing's approval
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ steps.released.outputs.released == 'false' }}
@@ -333,7 +334,7 @@ jobs:
           path: artifacts/source/release/${{ needs.fingerprint.outputs.fingerprint }}/
           if-no-files-found: error
           compression-level: 0 # tarballs already
-          retention-days: 1
+          retention-days: 7
 
   # A draft release of every platform's builds and the source, with their checksums; and, the first
   # time a set of dependencies is released, a draft of their source's release. A person publishes them.
@@ -343,6 +344,11 @@ jobs:
     needs: [fingerprint, build, sign-windows, source]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One at a time across tags: a dependencies' source release is shared, so two tags with the
+    # same dependencies would both find it missing and both try to make it.
+    concurrency:
+      group: release-draft
+      cancel-in-progress: false
     permissions:
       contents: write # to create the draft release
     env:
