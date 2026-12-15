@@ -123,12 +123,6 @@ let exists (url: string) =
         response.IsSuccessStatusCode
     with _ -> false
 
-let text (url: string) =
-    try
-        use response = http.Send(request url)
-        if response.IsSuccessStatusCode then Some(response.Content.ReadAsStringAsync().Result) else None
-    with _ -> None
-
 /// f's result, trying it up to four times while it fails, waiting longer each time: servers
 /// (googlesource, GitLab) answer 503 now and then.
 let retrying (f: unit -> Result<'T, string>) =
@@ -140,6 +134,17 @@ let retrying (f: unit -> Result<'T, string>) =
             attempt (n + 1)
         | result -> result
     attempt 1
+
+/// url's text, Ok None if it's not there (404), or why it couldn't be read, tried again while it
+/// fails: a file that isn't there and a request that failed aren't the same.
+let textOrAbsent (url: string) : Result<string option, string> =
+    retrying (fun () ->
+        try
+            use response = http.Send(request url)
+            if response.IsSuccessStatusCode then Ok(Some(response.Content.ReadAsStringAsync().Result))
+            elif response.StatusCode = HttpStatusCode.NotFound then Ok None
+            else Error $"{int response.StatusCode} from {url}"
+        with ex -> Error $"{ex.Message} ({url})")
 
 /// Saves url as file under out (unless it's there already, or it's only looked up); its size in bytes.
 let fetch (url: string) (file: string) : Result<string, string> =
@@ -278,8 +283,8 @@ let rec fetchGithub (owner: string) (repo: string) (reference: string) (depth: i
             | Error _ -> fetchGit $"https://github.com/{owner}/{repo}" reference file
         fetched[key] <- result
         if depth > 0 && Result.isOk result then
-            match text $"https://raw.githubusercontent.com/{owner}/{repo}/{reference}/.gitmodules" with
-            | Some modules ->
+            match textOrAbsent $"https://raw.githubusercontent.com/{owner}/{repo}/{reference}/.gitmodules" with
+            | Ok(Some modules) ->
                 for m in Regex.Matches(modules, @"path\s*=\s*(\S+)") do
                     let path = m.Groups[1].Value
                     // Build tooling is listed without asking GitHub's API about it (it has a limit).
@@ -291,8 +296,8 @@ let rec fetchGithub (owner: string) (repo: string) (reference: string) (depth: i
                               Source = $"https://github.com/{owner}/{repo}/tree/{reference}/{path}"
                               Fetched = Error "build tooling, not part of what's built (--all fetches it)" }
                     else
-                    match text $"https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={reference}" with
-                    | Some json ->
+                    match textOrAbsent $"https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={reference}" with
+                    | Ok(Some json) ->
                         use document = JsonDocument.Parse json
                         let element = document.RootElement
                         let mutable kind = Unchecked.defaultof<JsonElement>
@@ -320,8 +325,22 @@ let rec fetchGithub (owner: string) (repo: string) (reference: string) (depth: i
                                   Licence = "see its repository"
                                   Source = source
                                   Fetched = sub }
-                    | None -> eprintfn $"Warning: couldn't read submodule {path} of {owner}/{repo} (GitHub's API limit? set GITHUB_TOKEN)."
-            | None -> ()
+                    | Ok None -> eprintfn $"Warning: .gitmodules lists {path} in {owner}/{repo}, but it isn't there."
+                    | Error why ->
+                        entries.Add
+                            { Component = $"  submodule {path} of {owner}/{repo}"
+                              Version = ""
+                              Licence = "see its repository"
+                              Source = $"https://github.com/{owner}/{repo}/tree/{reference}/{path}"
+                              Fetched = Error $"couldn't read it ({why}; GitHub's API limit? set GITHUB_TOKEN)" }
+            | Ok None -> ()
+            | Error why ->
+                entries.Add
+                    { Component = $"  submodules of {owner}/{repo}"
+                      Version = reference
+                      Licence = "see its repository"
+                      Source = $"https://github.com/{owner}/{repo}/blob/{reference}/.gitmodules"
+                      Fetched = Error $"couldn't read .gitmodules ({why})" }
         result
 
 // ---- NuGet packages ----
