@@ -257,7 +257,10 @@ let ``a cell's text is the page's words in it, and only an empty cell is read by
                 use bitmap = new SkiaSharp.SKBitmap(480, 120)
                 use drawing = new SkiaSharp.SKCanvas(bitmap)
                 drawing.Clear SkiaSharp.SKColors.White
-                use skFont = new SkiaSharp.SKFont(SkiaSharp.SKTypeface.Default, 72f)
+                // The bundled Liberation Sans, not the platform's default: a runner image's default
+                // font changed what OCR read ("‘Tomato").
+                use typeface = SkiaSharp.SKTypeface.FromFile(System.IO.Path.Combine(AppContext.BaseDirectory, "fonts", "LiberationSans-Regular.ttf"))
+                use skFont = new SkiaSharp.SKFont(typeface, 72f)
                 use paint = new SkiaSharp.SKPaint(Color = SkiaSharp.SKColors.Black, IsAntialias = true)
                 drawing.DrawText(text, 20f, 90f, skFont, paint)
                 use image = SkiaSharp.SKImage.FromBitmap bitmap
