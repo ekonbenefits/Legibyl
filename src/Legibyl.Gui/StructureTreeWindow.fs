@@ -568,7 +568,7 @@ module private StructureView =
                                 | Some cells -> Task.FromResult(Some cells)
                                 | None ->
                                     // (Made here, on the window's thread, so its reports land there.)
-                                    let downloading = Progress<float>(fun fraction -> working.Set $"Downloading the table-structure model: {fraction:P0}")
+                                    let downloading = Progress<float>(fun fraction -> working.Set $"Downloading the table-structure model: {BusyStatus.percent fraction}")
                                     Task.Run(fun () ->
                                         if not (TableModel.isDownloaded ()) then
                                             (TableModel.download downloading closing).Wait()
@@ -688,7 +688,7 @@ module private StructureView =
                                         // One row a paragraph, as the conversion needs, where a grid kept from before hasn't.
                                         | Some cells -> Task.FromResult(Some(TableGrid.fitRows boxes cells))
                                         | None ->
-                                            let downloading = Progress<float>(fun fraction -> working.Set $"Downloading the table-structure model: {fraction:P0}")
+                                            let downloading = Progress<float>(fun fraction -> working.Set $"Downloading the table-structure model: {BusyStatus.percent fraction}")
                                             Task.Run(fun () ->
                                                 if not (TableModel.isDownloaded ()) then
                                                     (TableModel.download downloading closing).Wait()
@@ -1908,7 +1908,7 @@ module private StructureView =
                                                     ProgressBar.value fraction
                                                     ProgressBar.verticalAlignment VerticalAlignment.Center
                                                     AttrBuilder<ProgressBar>.CreateProperty<string | null>(
-                                                        Automation.AutomationProperties.NameProperty, $"Downloading the layout models: {fraction:P0}", ValueNone)
+                                                        Automation.AutomationProperties.NameProperty, $"Downloading the layout models: {BusyStatus.percent fraction}", ValueNone)
                                                 ]
                                             ]
                                         ]

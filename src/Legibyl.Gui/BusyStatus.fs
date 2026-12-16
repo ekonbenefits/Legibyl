@@ -1,7 +1,12 @@
 /// What the progress row under the file row shows while something runs.
 module Legibyl.Gui.BusyStatus
 
+open System.Globalization
 open Legibyl.Validation
+
+/// A fraction as a whole percentage, in the reader's culture ("45%" in English (US)). Not {fraction:P0}:
+/// F# 10.0.4xx's interpolated strings format with the invariant culture ("45 %").
+let percent (fraction: float) = fraction.ToString("P0", CultureInfo.CurrentCulture)
 
 /// What the progress row under the file row is showing.
 type BusyProgress =
@@ -39,7 +44,7 @@ let statusText (progress: BusyProgress) : string =
             | StructureReadStage.ReadingLinks -> "Reading the structure: links…"
             | _ -> "Reading the structure: building the tree…"
         status
-    | DownloadingLayoutModel fraction -> $"Downloading the layout model: {fraction:P0}"
+    | DownloadingLayoutModel fraction -> $"Downloading the layout model: {percent fraction}"
     | Appending step when step.PageCount > 0 -> $"Appending: {step.Doing}: page {step.Page:N0} of {step.PageCount:N0}"
     | Appending step -> $"Appending: {step.Doing}…"
     | Working status -> status
